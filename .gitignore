@@ -1,0 +1,17 @@
+# Caches and build outputs
+.cache/
+dist/
+tools/shader_transpiler/build/
+tools/shader_transpiler/vendor/
+**/bin/
+**/obj/
+
+# Logs and local verification artifacts
+*.log
+*.tmp
+.DS_Store
+
+# Python caches
+__pycache__/
+*.py[cod]
+
