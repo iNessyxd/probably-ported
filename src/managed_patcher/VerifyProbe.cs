@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Reflection;
-using System.Runtime.InteropServices;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 #if HAS_STEAMWORKS
@@ -88,63 +87,25 @@ public static class MacPortHelpers
         return true;
     }
 
-    [DllImport("__Internal", CallingConvention = CallingConvention.Cdecl)]
-    private static extern void MacPort_ShowFatalAlert(string title, string message);
-
-    private static void ShowFatalAlertSafe(string title, string message)
-    {
-        try
-        {
-            MacPort_ShowFatalAlert(title, message);
-        }
-        catch (Exception ex)
-        {
-            UnityEngine.Debug.LogError("[MacPort] " + title + ": " + message + " (alert error: " + ex.Message + ")");
-        }
-    }
-
 #if HAS_STEAMWORKS
-    public static void InitSteamVerified(out bool initialized, ref bool everInitialized)
+    public static void InitSteamMac(out bool initialized, ref bool everInitialized)
     {
         initialized = false;
-        const uint kProbablyStolenAppId = 4348910u;
-        var appId = new AppId_t(kProbablyStolenAppId);
         try
         {
             initialized = SteamAPI.Init();
             if (!initialized)
             {
-                const string msg =
-                    "Steam initialization failed. Please launch Steam on macOS and sign into an account that owns Probably Stolen (AppID 4348910).";
-                UnityEngine.Debug.LogError("[Steamworks.NET] " + msg);
-                ShowFatalAlertSafe("Steam Ownership Verification Failed", msg);
-                Application.Quit();
+                UnityEngine.Debug.LogWarning("[Steamworks.NET] SteamAPI_Init() returned false (Steam client not running or unavailable); continuing without Steamworks.");
                 return;
             }
-
-            if (!SteamApps.BIsSubscribedApp(appId))
-            {
-                const string msg =
-                    "Your currently signed-in Steam account does not own Probably Stolen (AppID 4348910). Please purchase the game on Steam and try again.";
-                UnityEngine.Debug.LogError("[Steamworks.NET] " + msg);
-                SteamAPI.Shutdown();
-                initialized = false;
-                ShowFatalAlertSafe("Steam License Required", msg);
-                Application.Quit();
-                return;
-            }
-
             everInitialized = true;
-            UnityEngine.Debug.Log("[Steamworks.NET] Verified Steam ownership for AppID 4348910 on macOS ARM64.");
+            UnityEngine.Debug.Log("[Steamworks.NET] Initialized Steamworks via Valve libsteam_api.dylib.");
         }
         catch (Exception ex)
         {
-            string msg =
-                "Could not verify Steam ownership via Valve's libsteam_api.dylib (" + ex.GetType().Name + ": " + ex.Message + ").";
-            UnityEngine.Debug.LogError("[Steamworks.NET] " + msg);
+            UnityEngine.Debug.LogWarning("[Steamworks.NET] SteamAPI_Init() failed; continuing without Steamworks: " + ex.Message);
             initialized = false;
-            ShowFatalAlertSafe("Steamworks Error", msg);
-            Application.Quit();
         }
     }
 #endif

@@ -10,8 +10,7 @@ Transforms your own legally purchased Windows copy of *Probably Stolen* into a n
 
 > **Important — Legitimate Copy Required (Bring Your Own Game)**
 > - This repository contains **zero game assets, binaries, or copyrighted game files**.
-> - This project contains **no DRM bypasses and no Steam emulators**.
-> - **Steam builds strictly verify game ownership at runtime** using Valve's official ARM64 `libsteam_api.dylib` (`SteamAPI.Init()` + `SteamApps.BIsSubscribedApp(4348910)`) against your running macOS Steam client.
+> - This project contains **no DRM bypasses and no Steam emulators** — Steam builds link directly against Valve's official ARM64 `libsteam_api.dylib`.
 > - **Build-time checks reject cracked / Steam-emulated copies** and verify an unmodified official installation (Steam or an official DRM-free store release).
 > - Your original game folder is treated strictly **read-only** and is never modified.
 
@@ -31,7 +30,7 @@ Transforms your own legally purchased Windows copy of *Probably Stolen* into a n
 
 - **Mac**: Apple Silicon (`arm64` — M1 / M2 / M3 / M4 / M5) running **macOS 11.0+**
 - **Legally purchased copy of *Probably Stolen*** (Steam AppID `4348910`, or an official DRM-free release)
-- **Steam for macOS** (required at runtime for Steam copies to verify ownership)
+- **Steam for macOS** *(optional at runtime — recommended if you want Steam achievements & Workshop integration, or to download your purchased depot via Steam Console)*
 - **Xcode Command Line Tools**:
   ```bash
   xcode-select --install
@@ -107,12 +106,11 @@ Subsequent rebuilds reuse `.cache/` and finish in seconds.
 
 ### 3. Launch the game
 
-1. **For Steam copies**: Make sure **Steam for macOS** is running and signed into the account that owns *Probably Stolen* (`AppID 4348910`).
-2. Launch the built app:
-   ```bash
-   open "dist/Probably Stolen.app"
-   ```
-   *(Or move `dist/Probably Stolen.app` into `/Applications` and launch it like any regular Mac app.)*
+```bash
+open "dist/Probably Stolen.app"
+```
+
+*(Or move `dist/Probably Stolen.app` into `/Applications` and launch it like any regular Mac app. Keep **Steam for macOS** running if you want Steam achievements and Workshop integration.)*
 
 ---
 
@@ -133,15 +131,15 @@ Subsequent rebuilds reuse `.cache/` and finish in seconds.
 | `tools/extract_unity_player.sh` | Downloads and extracts the official `arm64` Unity `2021.3.45f2` Standalone Player (`UnityPlayer.dylib`, Mono runtime, macOS BCL, `unity default resources`). |
 | `tools/extract_steamworks.sh` | Downloads and SHA-256 verifies official Valve `libsteam_api.dylib` (`arm64`) from `rlabrecque/Steamworks.NET` `2025.163.0` (Steamworks SDK `1.63`). |
 | `tools/shader_transpiler/` & `tools/asset_converter/` | Compiles `Unity-Technologies/HLSLcc` natively for `arm64`, transpiles all DXBC shaders to Metal, switches asset `TargetPlatform` to `StandaloneOSX` (`2`) and `m_GraphicsAPIs` to Metal (`16`), and migrates Addressables bundles to `StandaloneOSX`. |
-| `src/managed_patcher/` | Uses `Mono.Cecil` to: replace Win32 `user32.dll` P/Invokes in `ModWindowControl` with Unity `Display`/`Screen` APIs; patch `com.rlabrecque.steamworks.net.dll` from Windows (`Pack=8`) to macOS (`Pack=4`) struct alignment; enforce verified Steam ownership in `SteamManager.Awake()`; guard Harmony init in `ModSteamGuard`; fix Retina display resizing in `EmporiumOption`; and resolve `ModLoader.ModsPath` beside the `.app`. |
-| `src/native/mac_launcher.m` | Native Cocoa launcher registering `PlayerApplication`/`PlayerAppDelegate`, macOS menu shortcuts, and preflight Steam running check with native `NSAlert` messaging. |
+| `src/managed_patcher/` | Uses `Mono.Cecil` to: replace Win32 `user32.dll` P/Invokes in `ModWindowControl` with Unity `Display`/`Screen` APIs; patch `com.rlabrecque.steamworks.net.dll` from Windows (`Pack=8`) to macOS (`Pack=4`) struct alignment; adapt `SteamManager.Awake()` for macOS (skipping `RestartAppIfNecessary` for the Windows-only depot while calling Valve's `SteamAPI.Init()` with the game's original non-blocking fallback); guard Harmony init in `ModSteamGuard`; fix Retina display resizing in `EmporiumOption`; and resolve `ModLoader.ModsPath` beside the `.app`. |
+| `src/native/mac_launcher.m` | Native Cocoa launcher registering `PlayerApplication`/`PlayerAppDelegate`, standard macOS menu shortcuts, and `SteamAppId=4348910` for native Valve Steamworks connection when Steam is running. |
 | `scripts/build_port.sh` | End-to-end build pipeline: validates source authenticity (rejecting Steam emulators/cracks), runs all conversion/patching steps, strips Windows binaries, and performs inside-out ad-hoc `codesign --verify --strict`. |
 
 ---
 
 ## Verification & Testing
 
-With Steam running (and signed into an account owning *Probably Stolen* for live tests), you can run the verification suite:
+You can run the full automated verification suite against your built bundle:
 
 ```bash
 SOURCE_DIR="/path/to/Probably Stolen" ./tests/run_all_tests.sh
@@ -158,8 +156,8 @@ Individual suites:
 
 ## Troubleshooting
 
-- **"Steam Must Be Running" / "Steam License Required" alert on launch**:
-  Start **Steam for macOS** and make sure you are signed into the account that owns *Probably Stolen* (AppID `4348910`). Steam Offline Mode also works once your account has signed in and cached ownership.
+- **Steam achievements / Workshop not connecting**:
+  Start **Steam for macOS** and sign into the account that owns *Probably Stolen* (AppID `4348910`) before launching the game so Valve's `libsteam_api.dylib` can connect.
 - **Build fails with `Detected non-official Steam emulator / crack artifacts` or `steam_api64.dll size does not match`**:
   Only authentic, unmodified copies of *Probably Stolen* are supported. In Steam, run **Properties → Installed Files → Verify integrity of game files** (or re-download with `+app_update 4348910 validate`) and rebuild.
 - **macOS Gatekeeper warning when opening `Probably Stolen.app`**:

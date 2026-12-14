@@ -10,8 +10,7 @@
 
 > **Важно — требуется легально купленная копия игры (Bring Your Own Game)**
 > - В репозитории **нет игровых ассетов, бинарников или каких-либо защищённых авторским правом файлов игры**.
-> - Проект **не содержит обходов DRM и эмуляторов Steam**.
-> - **Steam-сборка строго проверяет владение игрой при каждом запуске** через официальную ARM64-библиотеку Valve `libsteam_api.dylib` (`SteamAPI.Init()` + `SteamApps.BIsSubscribedApp(4348910)`) и запущенный клиент Steam для macOS.
+> - Проект **не содержит обходов DRM и эмуляторов Steam** — Steam-сборка напрямую использует официальную ARM64-библиотеку Valve `libsteam_api.dylib`.
 > - **При сборке автоматически отклоняются взломанные копии и Steam-эмуляторы** — принимаются только оригинальные купленные файлы (Steam или официальные DRM-free релизы на других площадках).
 > - Исходная папка с игрой используется строго **только для чтения** и никогда не изменяется.
 
@@ -31,7 +30,7 @@
 
 - **Mac**: Apple Silicon (`arm64` — M1 / M2 / M3 / M4 / M5) под управлением **macOS 11.0+**
 - **Легально купленная копия *Probably Stolen*** (Steam AppID `4348910` или официальный DRM-free релиз)
-- **Steam для macOS** (нужен во время запуска для Steam-копий, чтобы подтвердить лицензию)
+- **Steam для macOS** *(опционально при запуске — нужен, если хотите достижения и Мастерскую Steam или загрузку купленного депота через консоль Steam)*
 - **Xcode Command Line Tools**:
   ```bash
   xcode-select --install
@@ -107,12 +106,11 @@ SOURCE_DIR="/путь/к/Probably Stolen" OUT_APP="$HOME/Applications/Probably S
 
 ### 3. Запустите игру
 
-1. **Для Steam-версии**: убедитесь, что **Steam для macOS** запущен и выполнен вход в аккаунт, на котором куплена *Probably Stolen* (`AppID 4348910`).
-2. Запустите собранный бандл:
-   ```bash
-   open "dist/Probably Stolen.app"
-   ```
-   *(Или перенесите `dist/Probably Stolen.app` в `/Applications` и запускайте как обычное приложение macOS.)*
+```bash
+open "dist/Probably Stolen.app"
+```
+
+*(Или перенесите `dist/Probably Stolen.app` в `/Applications` и запускайте как обычное приложение macOS. Если нужны достижения и Мастерская Steam, держите **Steam для macOS** запущенным.)*
 
 ---
 
@@ -133,15 +131,15 @@ SOURCE_DIR="/путь/к/Probably Stolen" OUT_APP="$HOME/Applications/Probably S
 | `tools/extract_unity_player.sh` | Скачивает и извлекает официальный `arm64` Unity `2021.3.45f2` Standalone Player (`UnityPlayer.dylib`, Mono, macOS BCL, `unity default resources`). |
 | `tools/extract_steamworks.sh` | Скачивает и проверяет по SHA-256 официальную библиотеку Valve `libsteam_api.dylib` (`arm64`) из `rlabrecque/Steamworks.NET` `2025.163.0` (Steamworks SDK `1.63`). |
 | `tools/shader_transpiler/` и `tools/asset_converter/` | Собирает `Unity-Technologies/HLSLcc` под `arm64`, переводит все DXBC-шейдеры в Metal, переводит `TargetPlatform` на `StandaloneOSX` (`2`) и `m_GraphicsAPIs` на Metal (`16`), а также мигрирует Addressables-бандлы на `StandaloneOSX`. |
-| `src/managed_patcher/` | С помощью `Mono.Cecil`: заменяет Win32 `user32.dll` P/Invoke в `ModWindowControl` на API Unity `Display`/`Screen`; исправляет выравнивание структур в `com.rlabrecque.steamworks.net.dll` с Windows (`Pack=8`) на macOS (`Pack=4`); включает строгую проверку лицензии в `SteamManager.Awake()`; защищает инициализацию Harmony в `ModSteamGuard`; адаптирует `EmporiumOption` под Retina-экраны и `ModLoader.ModsPath` под `.app`. |
-| `src/native/mac_launcher.m` | Нативный Cocoa-лончер: регистрирует `PlayerApplication`/`PlayerAppDelegate`, стандартное меню macOS и предварительную проверку запущенного клиента Steam с нативным диалогом `NSAlert`. |
+| `src/managed_patcher/` | С помощью `Mono.Cecil`: заменяет Win32 `user32.dll` P/Invoke в `ModWindowControl` на API Unity `Display`/`Screen`; исправляет выравнивание структур в `com.rlabrecque.steamworks.net.dll` с Windows (`Pack=8`) на macOS (`Pack=4`); адаптирует `SteamManager.Awake()` под macOS (пропускает `RestartAppIfNecessary` для Windows-депота и вызывает официальный `SteamAPI.Init()` с исходным неблокирующим поведением игры, если Steam не запущен); защищает инициализацию Harmony в `ModSteamGuard`; адаптирует `EmporiumOption` под Retina-экраны и `ModLoader.ModsPath` под `.app`. |
+| `src/native/mac_launcher.m` | Нативный Cocoa-лончер: регистрирует `PlayerApplication`/`PlayerAppDelegate`, стандартное меню macOS и задаёт `SteamAppId=4348910` для подключения к запущенному клиенту Steam через официальную `libsteam_api.dylib`. |
 | `scripts/build_port.sh` | Полный пайплайн сборки: проверяет подлинность исходных файлов (отклоняя эмуляторы Steam и взломанные копии), конвертирует ассеты, патчит сборки, удаляет Windows-бинарники и выполняет ad-hoc подпись `codesign --verify --strict`. |
 
 ---
 
 ## Проверка и тестирование
 
-При запущенном Steam (с аккаунтом, владеющим *Probably Stolen*, для живых тестов) можно запустить полный набор проверок:
+Вы можете запустить полный набор автоматических проверок на собранном приложении:
 
 ```bash
 SOURCE_DIR="/путь/к/Probably Stolen" ./tests/run_all_tests.sh
@@ -158,8 +156,8 @@ SOURCE_DIR="/путь/к/Probably Stolen" ./tests/run_all_tests.sh
 
 ## Решение проблем
 
-- **Окно «Steam Must Be Running» или «Steam License Required» при запуске**:
-  Запустите **Steam для macOS** и убедитесь, что вы вошли в аккаунт, на котором куплена *Probably Stolen* (AppID `4348910`). Автономный режим Steam (Offline Mode) также работает после первичного входа и кэширования лицензии.
+- **Не подключаются достижения или Мастерская Steam**:
+  Запустите **Steam для macOS** и войдите в аккаунт, на котором куплена *Probably Stolen* (AppID `4348910`), перед запуском игры, чтобы официальная `libsteam_api.dylib` смогла подключиться к клиенту Steam.
 - **Сборка отклоняет папку (`Detected non-official Steam emulator / crack artifacts` или несовпадение размера `steam_api64.dll`)**:
   Поддерживаются только оригинальные немодифицированные копии игры. В Steam выполните **Свойства → Установленные файлы → Проверить целостность файлов игры** (или перекачайте через `+app_update 4348910 validate`) и повторите сборку.
 - **Предупреждение Gatekeeper при открытии `Probably Stolen.app`**:

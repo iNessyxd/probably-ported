@@ -39,7 +39,7 @@ public static class Program
         Console.WriteLine($"[managed_patcher] Source    : {sourceDir}");
         Console.WriteLine($"[managed_patcher] Output    : {outDir}");
         Console.WriteLine($"[managed_patcher] Payload   : {probeSource}");
-        Console.WriteLine($"[managed_patcher] Steamworks: {(hasSteamworks ? "present (Steam build — enforcing ownership verification)" : "absent (DRM-free build)")}");
+        Console.WriteLine($"[managed_patcher] Steamworks: {(hasSteamworks ? "present (Steam build — official Valve Steamworks SDK)" : "absent (DRM-free build)")}");
 
         // 1. Copy all Managed files cleanly
         Directory.CreateDirectory(outDir);
@@ -260,6 +260,19 @@ public static class Program
             }
         }
 
+        // Rewrite Windows P/Invoke module name ("steam_api64") to macOS Steamworks.NET name ("steam_api")
+        // so Unity's native macOS plugin loader resolves Contents/PlugIns/libsteam_api.dylib directly.
+        int remappedModules = 0;
+        foreach (ModuleReference modRef in swMod.ModuleReferences)
+        {
+            if (string.Equals(modRef.Name, "steam_api64", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(modRef.Name, "steam_api64.dll", StringComparison.OrdinalIgnoreCase))
+            {
+                modRef.Name = "steam_api";
+                remappedModules++;
+            }
+        }
+
         TypeDefinition? packsizeType = swMod.GetType("Steamworks.Packsize");
         if (packsizeType != null)
         {
@@ -286,7 +299,7 @@ public static class Program
         }
 
         swAsm.Write(swPath);
-        Console.WriteLine($"[managed_patcher] Patched com.rlabrecque.steamworks.net.dll for macOS Steamworks ABI (Pack=4 on {repacked} structs)");
+        Console.WriteLine($"[managed_patcher] Patched com.rlabrecque.steamworks.net.dll for macOS Steamworks ABI (Pack=4 on {repacked} structs, remapped {remappedModules} native module ref(s) -> steam_api)");
     }
 
     private static void PatchSteamManager(ModuleDefinition mod, bool hasSteamworks)
@@ -310,13 +323,14 @@ public static class Program
             ?? throw new InvalidOperationException("Type MacPortHelpers not found");
 
         MethodDefinition awake = t.Methods.First(m => m.Name == "Awake");
-        MethodDefinition initHelper = helpers.Methods.First(m => m.Name == "InitSteamVerified");
+        MethodDefinition initHelper = helpers.Methods.First(m => m.Name == "InitSteamMac");
         FieldDefinition fInitialized = t.Fields.First(f => f.Name == "m_bInitialized");
         FieldDefinition fEverInit = t.Fields.First(f => f.Name == "s_EverInitialized");
 
         // Locate DllCheck.Test() in Awake(), keep everything up to its branch target,
-        // and replace the rest with InitSteamVerified (which calls real Valve SteamAPI.Init()
-        // and enforces SteamApps.BIsSubscribedApp(4348910) ownership via the running macOS Steam client).
+        // and replace the rest with InitSteamMac (which skips RestartAppIfNecessary —
+        // impossible for a Windows-only Steam depot on macOS — and calls real Valve SteamAPI.Init()
+        // while keeping the original game's non-blocking fallback if Steam is not running).
         var ins = awake.Body.Instructions;
         int dllCheckIdx = -1;
         for (int i = 0; i < ins.Count; i++)
@@ -382,7 +396,7 @@ public static class Program
         il.Append(il.Create(OpCodes.Ret));
 
         awake.Body.OptimizeMacros();
-        Console.WriteLine("[managed_patcher] Patched SteamManager.Awake() for verified macOS Steam ownership check");
+        Console.WriteLine("[managed_patcher] Patched SteamManager.Awake() for native macOS Steamworks initialization");
     }
 
     private static void PatchModSteamGuard(ModuleDefinition mod)

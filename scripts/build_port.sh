@@ -367,5 +367,5 @@ done
 
 echo "=== Build succeeded: $OUT_APP ==="
 if [[ "$IS_STEAM_BUILD" == "1" ]]; then
-    echo "Note: Make sure Steam is running and signed into an account that owns Probably Stolen before launching."
+    echo "Tip: Keep Steam for macOS running if you want Steam achievements and Workshop integration."
 fi
